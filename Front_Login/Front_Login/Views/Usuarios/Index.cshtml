@@ -1,0 +1,162 @@
+@model List<Front_Login.Models.Usuario>
+@{
+    ViewData["Title"] = "Usuarios";
+}
+<h2 class="mb-3">Usuarios</h2>
+
+<div class="mb-3">
+    <a class="btn btn-primary" asp-action="Create">
+        <i class="bi bi-plus-circle"></i> Registrar
+    </a>
+</div>
+
+<table class="table table-striped align-middle" id="tabla-usuarios">
+    <thead class="table-light">
+        <tr>
+            <th>Id</th>
+            <th>Nombres</th>
+            <th>Apellidos</th>
+            <th>Email</th>
+            <th style="width: 160px;">Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var u in Model)
+    {
+        <tr data-id="@u.IdUsuario">
+            <td>@u.IdUsuario</td>
+            <td>@(u.NombreUsuario ?? "N/A")</td>
+            <td>@(u.ApellidosUsuario ?? "N/A")</td>
+            <td>@(u.EmailUsuario ?? "N/A")</td>
+            <td>
+                <button class="btn btn-sm btn-outline-primary btn-edit" data-id="@u.IdUsuario">Editar</button>
+                <button class="btn btn-sm btn-outline-danger btn-delete" data-id="@u.IdUsuario">Eliminar</button>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<!-- Modal Edición -->
+<div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Editar usuario</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="editForm">
+          <input type="hidden" id="idUsuario" name="idUsuario" />
+          <div class="mb-2">
+            <label class="form-label">Nombres</label>
+            <input class="form-control" id="nombreUsuario" name="nombreUsuario" required />
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Apellidos</label>
+            <input class="form-control" id="apellidosUsuario" name="apellidosUsuario" required />
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Email</label>
+            <input type="email" class="form-control" id="emailUsuario" name="emailUsuario" required />
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Usuario</label>
+            <input class="form-control" id="userUsuario" name="userUsuario" />
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Estado</label>
+            <input class="form-control" id="estadoUsuario" name="estadoUsuario" />
+          </div>
+        </form>
+        <div class="alert alert-danger d-none" id="editError"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-primary" id="btnGuardar">Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts{
+<script>
+(function(){
+  const modalEl = document.getElementById('editModal');
+  let bsModal;
+
+  function openModal(){ 
+    bsModal = new bootstrap.Modal(modalEl);
+    bsModal.show();
+  }
+
+  function closeModal(){ 
+    if (bsModal) bsModal.hide();
+  }
+
+  async function precargar(id){
+    const r = await fetch('@Url.Action("Get","Usuarios")/'+id);
+    if(!r.ok){ alert('No se pudo obtener el usuario'); return;}
+    const u = await r.json();
+    // mapear
+    editForm.idUsuario.value = u.idUsuario;
+    editForm.nombreUsuario.value = u.nombreUsuario ?? '';
+    editForm.apellidosUsuario.value = u.apellidosUsuario ?? '';
+    editForm.emailUsuario.value = u.emailUsuario ?? '';
+    editForm.userUsuario.value = u.userUsuario ?? '';
+    editForm.estadoUsuario.value = u.estadoUsuario ?? '';
+    openModal();
+  }
+
+  document.querySelectorAll('.btn-edit').forEach(b=>{
+    b.addEventListener('click', e => {
+      const id = e.currentTarget.dataset.id;
+      precargar(id);
+    });
+  });
+
+  document.getElementById('btnGuardar').addEventListener('click', async () => {
+    const body = {
+      idUsuario: parseInt(editForm.idUsuario.value),
+      nombreUsuario: editForm.nombreUsuario.value,
+      apellidosUsuario: editForm.apellidosUsuario.value,
+      emailUsuario: editForm.emailUsuario.value,
+      userUsuario: editForm.userUsuario.value,
+      estadoUsuario: editForm.estadoUsuario.value
+    };
+    const r = await fetch('@Url.Action("Edit","Usuarios")', {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    if(!r.ok){
+      document.getElementById('editError').classList.remove('d-none');
+      document.getElementById('editError').textContent = 'No se pudo actualizar.';
+      return;
+    }
+    // actualizar fila sin recargar
+    const tr = document.querySelector(`tr[data-id="${body.idUsuario}"]`);
+    if(tr){
+      tr.children[1].textContent = body.nombreUsuario || 'N/A';
+      tr.children[2].textContent = body.apellidosUsuario || 'N/A';
+      tr.children[3].textContent = body.emailUsuario || 'N/A';
+    }
+    closeModal();
+  });
+
+  document.querySelectorAll('.btn-delete').forEach(b=>{
+    b.addEventListener('click', async e => {
+      const id = e.currentTarget.dataset.id;
+      if(!confirm('¿Eliminar usuario '+id+'?')) return;
+      const r = await fetch('@Url.Action("Delete","Usuarios")/'+id, {method:'DELETE'});
+      if(r.ok){
+        document.querySelector(`tr[data-id="${id}"]`)?.remove();
+      } else {
+        alert('No se pudo eliminar.');
+      }
+    });
+  });
+
+})();
+</script>
+}
